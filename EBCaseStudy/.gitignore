@@ -1,0 +1,15 @@
+## Build artifacts
+src/EBCaseStudy/bin/
+src/EBCaseStudy/obj/
+*.db
+*.db-shm
+*.db-wal
+
+## IDE
+.vs/
+*.user
+*.suo
+
+## OS
+Thumbs.db
+.DS_Store
