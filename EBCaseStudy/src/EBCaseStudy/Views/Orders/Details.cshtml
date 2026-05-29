@@ -1,0 +1,58 @@
+@model OrderDetailViewModel
+@{
+    ViewData["Title"] = $"Order #{Model.Id}";
+}
+
+<div class="mb-3">
+    <a asp-action="Index" class="text-decoration-none">&larr; All orders</a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+            <div>
+                <h1 class="h3 mb-1">Order #@Model.Id</h1>
+                <p class="text-muted mb-0">Submitted by @Model.SubmittedBy on @Model.CreatedAt.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</p>
+            </div>
+            <div class="d-flex flex-wrap align-items-start gap-2">
+                <form asp-action="ReOrder" asp-route-id="@Model.Id" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-primary">Re-Order</button>
+                </form>
+                <span class="badge text-bg-warning align-self-center fs-6">@Model.Status</span>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>SKU</th>
+                        <th>Qty</th>
+                        <th>Unit Price</th>
+                        <th>Line Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in Model.LineItems)
+                    {
+                        <tr>
+                            <td>@line.ProductName</td>
+                            <td>@line.Sku</td>
+                            <td>@line.Quantity @line.UnitOfMeasure</td>
+                            <td>@line.UnitPriceAtOrder.ToString("C")</td>
+                            <td>@line.LineTotal.ToString("C")</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="4" class="text-end">Total</th>
+                        <th>@Model.Total.ToString("C")</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>

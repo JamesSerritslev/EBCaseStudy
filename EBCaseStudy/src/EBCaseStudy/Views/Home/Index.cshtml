@@ -1,0 +1,82 @@
+@model HomeIndexViewModel
+@{
+    ViewData["Title"] = "Products";
+}
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Product Catalog</h1>
+        <p class="text-muted mb-0">Browse products and pricing from the EnterBridge API.</p>
+    </div>
+    <form method="get" class="d-flex flex-wrap gap-2">
+        <input type="text" name="name" value="@Model.SearchName" class="form-control" placeholder="Search by name..." style="min-width: 180px;" />
+        <select name="category" class="form-select" style="min-width: 160px;">
+            <option value="">All categories</option>
+            @foreach (var cat in Model.Categories)
+            {
+                <option value="@cat" selected="@(Model.SelectedCategory == cat)">@cat</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-primary">Filter</button>
+    </form>
+</div>
+
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
+    @foreach (var product in Model.Products.Items)
+    {
+        var color = CategoryHelper.GetColor(product.Category);
+        var initials = CategoryHelper.GetInitials(product.Name);
+        var hasQuickBuy = Model.QuickBuyByProduct.ContainsKey(product.Id);
+        var latestPrice = Model.LatestPrices.GetValueOrDefault(product.Id);
+
+        <div class="col">
+            <div class="card product-card h-100 shadow-sm">
+                <a asp-controller="Products" asp-action="Details" asp-route-id="@product.Id" class="text-decoration-none text-dark">
+                    <div class="product-image d-flex align-items-center justify-content-center" style="background-color: @color;">
+                        <span class="product-initials">@initials</span>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge text-bg-light mb-2">@product.Category</span>
+                        <h2 class="h6 card-title mb-1">@product.Name</h2>
+                        <p class="text-muted small mb-1">SKU: @product.Sku</p>
+                        @if (latestPrice.HasValue)
+                        {
+                            <p class="fw-semibold text-primary mb-0">@latestPrice.Value.ToString("C")</p>
+                        }
+                    </div>
+                </a>
+                @if (hasQuickBuy)
+                {
+                    var qb = Model.QuickBuyByProduct[product.Id];
+                    <div class="card-footer bg-white border-0 pt-0 quick-buy-panel">
+                        <form asp-controller="Products" asp-action="QuickBuy" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="productId" value="@product.Id" />
+                            <input type="hidden" name="returnUrl" value="@($"{Context.Request.Path}{Context.Request.QueryString}")" />
+                            <button type="submit" class="btn btn-success btn-sm w-100">
+                                Quick Add (@qb.Quantity @qb.UnitOfMeasure)
+                            </button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@if (Model.Products.TotalPages > 1)
+{
+    <nav class="mt-4" aria-label="Product pagination">
+        <ul class="pagination justify-content-center">
+            <li class="page-item @(Model.Products.HasPreviousPage ? "" : "disabled")">
+                <a class="page-link" asp-action="Index" asp-route-page="@(Model.Products.PageNumber - 1)" asp-route-category="@Model.SelectedCategory" asp-route-name="@Model.SearchName">Previous</a>
+            </li>
+            <li class="page-item disabled">
+                <span class="page-link">Page @Model.Products.PageNumber of @Model.Products.TotalPages</span>
+            </li>
+            <li class="page-item @(Model.Products.HasNextPage ? "" : "disabled")">
+                <a class="page-link" asp-action="Index" asp-route-page="@(Model.Products.PageNumber + 1)" asp-route-category="@Model.SelectedCategory" asp-route-name="@Model.SearchName">Next</a>
+            </li>
+        </ul>
+    </nav>
+}

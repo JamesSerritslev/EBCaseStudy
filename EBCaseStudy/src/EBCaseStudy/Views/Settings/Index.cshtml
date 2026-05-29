@@ -1,0 +1,26 @@
+@model SettingsViewModel
+@{
+    ViewData["Title"] = "Settings";
+}
+
+<h1 class="h3 mb-4">Settings</h1>
+
+<div class="card shadow-sm col-lg-6">
+    <div class="card-body">
+        <h2 class="h5">Your Name</h2>
+        <p class="text-muted small">Orders are tracked by name — no login required.</p>
+        <form asp-action="Index" method="post">
+            @Html.AntiForgeryToken()
+            <div class="mb-3">
+                <label asp-for="UserName" class="form-label"></label>
+                <input asp-for="UserName" class="form-control" />
+                <span asp-validation-for="UserName" class="text-danger"></span>
+            </div>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

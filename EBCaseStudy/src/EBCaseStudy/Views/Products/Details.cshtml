@@ -1,0 +1,163 @@
+@model ProductDetailViewModel
+@{
+    ViewData["Title"] = Model.Product.Name;
+    var color = CategoryHelper.GetColor(Model.Product.Category);
+    var priceLabels = Model.PriceHistory.Select(p => p.DateTime.ToString("MMM yyyy")).ToList();
+    var priceValues = Model.PriceHistory.Select(p => p.Amount).ToList();
+    var orderLabels = Model.OrderHistory.Select(o => o.Date.ToString("MMM d, yyyy")).ToList();
+    var orderValues = Model.OrderHistory.Select(o => (double)o.UnitPrice).ToList();
+}
+
+<div class="mb-3">
+    <a asp-controller="Home" asp-action="Index" class="text-decoration-none">&larr; Back to catalog</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="product-detail-image d-flex align-items-center justify-content-center rounded mb-3" style="background-color: @color;">
+            <span class="product-initials-lg">@CategoryHelper.GetInitials(Model.Product.Name)</span>
+        </div>
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <span class="badge text-bg-secondary mb-2">@Model.Product.Category</span>
+                <h1 class="h3">@Model.Product.Name</h1>
+                <p class="text-muted">SKU: @Model.Product.Sku</p>
+                <p>@Model.Product.Description</p>
+                @if (Model.LatestPrice is not null)
+                {
+                    <div class="border-top pt-3 mt-3">
+                        <p class="mb-1 text-muted small">Current price</p>
+                        <p class="display-6 text-primary mb-0">@Model.LatestPrice.Amount.ToString("C")</p>
+                        <p class="text-muted small mb-0">per @Model.LatestPrice.UnitOfMeasure · as of @Model.LatestPrice.DateTime.ToString("MMM d, yyyy")</p>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card shadow-sm mt-3">
+            <div class="card-body">
+                <h2 class="h5">Add to Order</h2>
+                <p class="text-muted small">Items go to your order summary before placing the final order.</p>
+                <form asp-controller="Products" asp-action="AddToOrder" method="post" class="row g-2 align-items-end">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="ProductId" value="@Model.Product.Id" />
+                    <div class="col-6">
+                        <label class="form-label" for="quantity">Quantity</label>
+                        <input type="number" class="form-control" id="quantity" name="Quantity" value="@Model.DefaultQuantity" min="0.01" step="any" required />
+                    </div>
+                    <div class="col-6">
+                        <button type="submit" class="btn btn-primary w-100">Add to Order</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 mb-0">Price History</h2>
+                    <a asp-controller="Analytics" asp-action="Index" class="small text-decoration-none">View all analytics &rarr;</a>
+                </div>
+                @if (Model.PriceHistory.Count > 0)
+                {
+                    <a asp-controller="Analytics" asp-action="Index" class="d-block text-decoration-none chart-link">
+                        <canvas id="priceChart" height="120"></canvas>
+                    </a>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">No price history available.</p>
+                }
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Your Order History for This Product</h2>
+                @if (Model.OrderHistory.Count > 0)
+                {
+                    <canvas id="orderChart" height="120"></canvas>
+                    <div class="table-responsive mt-3">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Qty</th>
+                                    <th>Price at Order</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.OrderHistory)
+                                {
+                                    <tr>
+                                        <td>@item.Date.ToString("MMM d, yyyy")</td>
+                                        <td>@item.Quantity</td>
+                                        <td>@item.UnitPrice.ToString("C")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">No orders yet. Place your first order above to enable Quick Buy on the home page.</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        const priceLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(priceLabels));
+        const priceValues = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(priceValues));
+        const orderLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(orderLabels));
+        const orderValues = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(orderValues));
+
+        if (priceLabels.length > 0) {
+            new Chart(document.getElementById('priceChart'), {
+                type: 'line',
+                data: {
+                    labels: priceLabels,
+                    datasets: [{
+                        label: 'Price',
+                        data: priceValues,
+                        borderColor: '#0d6efd',
+                        backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                        tension: 0.2,
+                        fill: true,
+                        pointRadius: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { ticks: { callback: v => '$' + v.toFixed(2) } } }
+                }
+            });
+        }
+
+        if (orderLabels.length > 0) {
+            new Chart(document.getElementById('orderChart'), {
+                type: 'bar',
+                data: {
+                    labels: orderLabels,
+                    datasets: [{
+                        label: 'Price at order',
+                        data: orderValues,
+                        backgroundColor: '#198754'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { ticks: { callback: v => '$' + v.toFixed(2) } } }
+                }
+            });
+        }
+    </script>
+}
