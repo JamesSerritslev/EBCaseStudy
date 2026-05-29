@@ -1,63 +1,74 @@
 # EnterBridge Procurement Case Study
 
-ASP.NET Core 8 web app for browsing products/pricing from the EnterBridge API and managing local orders in SQLite.
+ASP.NET Core 8 web app for browsing products/pricing from the EnterBridge API and managing local procurement orders.
 
-## Run locally
+## How to run locally
 
-**Prerequisites:** [.NET 8 SDK](https://dotnet.microsoft.com/download)
+**Dependencies**
+- [.NET 8 SDK](https://dotnet.microsoft.com/download)
+- Internet access (reads product/pricing data from `https://api.casestudy.enterbridge.com`)
+- No database install required — SQLite file is created automatically on first run
+
+**Commands**
 
 ```bash
+git clone https://github.com/JamesSerritslev/EBCaseStudy.git
 cd EBCaseStudy
 dotnet run
 ```
 
-Open **https://localhost:7xxx** (port shown in terminal). Trust the dev HTTPS cert if prompted:
+If HTTPS cert warnings appear (optional):
 
 ```bash
 dotnet dev-certs https --trust
 ```
 
-## What was built
+**URL:** [http://localhost:5068](http://localhost:5068) (default from `launchSettings.json`; the terminal also prints the active URL)
 
-| Requirement | Implementation |
-|---|---|
-| Display products & pricing from API | Home catalog + product detail pages |
-| Create orders with price at time of order | Orders capture latest API price when submitted |
-| Store orders locally | SQLite via EF Core (`ebcasestudy.db`) |
-| Track submitting user | Session-based display name (Settings page) |
-| Price movement insight | Price history chart on product page |
-| Recurring orders | Quick Buy on home cards (uses last ordered qty) |
-| Analytics page | Placeholder — per-product charts on detail page |
+> **Note:** Stop any running instance before rebuilding (`Ctrl+C`). If build fails with a file-lock error: `Get-Process -Name "EBCaseStudy" -ErrorAction SilentlyContinue | Stop-Process -Force`
 
-## Architecture
-
-- **ASP.NET Core 8 MVC** — server-rendered, mobile-friendly Bootstrap UI
-- **SQLite + EF Core** — local order storage (no auth DB needed)
-- **HttpClient** — typed client for `https://api.casestudy.enterbridge.com`
-- **Session** — stores user display name (no login)
+---
 
 ## Key decisions
 
-- **SQLite** over SQL Server for zero-setup local dev
-- **Category-colored placeholders** instead of images (API has no image URLs)
-- **Quick Buy** interprets "order the same products again" from order history
-- **Order status = Pending** — foundation for foreman review workflow (not built yet)
-- **Analytics page stubbed** — per-product charts done first; cross-product dashboard deferred
+### Architecture
+- **ASP.NET Core 8 MVC** — server-rendered Razor views with Bootstrap for a mobile-friendly UI (tablets + desktop)
+- **Typed HttpClient (`ProductApiService`)** — fetches live product/pricing data from the EnterBridge API; external data is not stored locally
+- **Session-based cart + SQLite orders** — pending items live in session (`CartService`); completed orders persist in `ebcasestudy.db` via EF Core
+- **No authentication** — users are tracked by display name only (Settings page), per case study requirements
+
+### Data model
+- **API DTOs** (`ProductDto`, `PriceDto`) — mirror the external REST API response shapes
+- **`Order` / `OrderLineItem`** — local entities that snapshot product name, SKU, quantity, unit of measure, and **price at time of order** so history stays accurate even when API prices change weekly
+- **`OrderStatus`** (`Pending`, `Approved`, `Rejected`) — included for future foreman review; only `Pending` is used today
+
+### Built vs. skipped
+
+| Area | Built | Skipped / deferred |
+|------|-------|--------------------|
+| Product catalog & pricing | Home page with filters, product detail, current price from API | Product image URLs (API has none — category-colored placeholders used) |
+| Orders | Cart flow: Add to Order → Order Summary → Place Order; order history; Re-Order from past orders | Multi-user auth, role-based access |
+| Price movement | Per-product price history chart (Chart.js) | Cross-product analytics dashboard (page is a stub) |
+| Recurring orders | Quick Add on home cards — quantity updates only after two consecutive orders with the same qty | Scheduled/auto-reorder |
+| Foreman review | `Pending` status on orders | Approve/reject/adjust workflow |
+| Other | Profile, Settings (user name), clickable add-to-cart success messages | Automated tests, deployment, API response caching |
+
+---
 
 ## Project structure
 
 ```
 EBCaseStudy/
-├── Controllers/     # Home, Products, Orders, Analytics, Profile, Settings
+├── Controllers/     # Home, Products, Orders, OrderSummary, Analytics, Profile, Settings
 ├── Data/            # AppDbContext (SQLite)
-├── Models/          # Order entities + API DTOs + view models
-├── Services/        # ProductApiService, OrderService, UserSessionService
+├── Models/          # Order entities, API DTOs, view models
+├── Services/        # ProductApiService, OrderService, CartService, UserSessionService
 └── Views/           # Razor views
 ```
 
 ## Next steps (with more time)
 
-- Foreman order review: approve/reject/adjust quantities
-- Full analytics dashboard across all products
-- Cache product/price data to reduce API calls
-- Order cart (multi-item orders before submit)
+- Foreman order review: approve, reject, or adjust quantities before orders go out
+- Full analytics dashboard across all products/categories
+- Cache product/price data to reduce API calls (407 products, ~70k price records)
+- Stronger error handling for API rate limits (300 req/min)
